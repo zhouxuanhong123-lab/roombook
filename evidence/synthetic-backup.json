@@ -1,0 +1,39 @@
+{
+  "body": {
+    "version": 1,
+    "source": "misty-hall-55331554",
+    "run": "1b02a83b-a252-4036-a9dd-5a7cbafa54e6",
+    "created": "2026-12-07T13:38:49.736959+00:00",
+    "rows": [
+      {
+        "room": "A101",
+        "day": "2026-12-07",
+        "title": "课程讨论",
+        "start": 600,
+        "end": 660,
+        "id": "363f7f05-1d67-4b00-a698-099eb82a862e"
+      },
+      {
+        "room": "A101",
+        "day": "2026-12-07",
+        "title": "Python 学习小组",
+        "start": 540,
+        "end": 600,
+        "id": "6c83a738-e4b7-42bd-ba16-0bbc968b10b6"
+      },
+      {
+        "room": "B201",
+        "day": "2026-12-07",
+        "title": "毕业设计交流",
+        "start": 840,
+        "end": 930,
+        "id": "d6277690-a305-4b5e-bc7b-9c4962fac391"
+      }
+    ],
+    "rule": {
+      "2026-12-07/A101": true,
+      "2026-12-07/B201": false
+    }
+  },
+  "sha256": "53efe77e9222ad93b7d775e3bc1ff8a53adec8a95f2c190b8bad2d610a4cac53"
+}

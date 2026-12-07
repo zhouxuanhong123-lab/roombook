@@ -51,7 +51,7 @@ python start.py --open
 
 运行 `python -m pytest -q`。测试在临时目录创建 SQLite 文件，自动准备表结构。提供商请求由模拟响应替代。集成测试通过 FastAPI、真实处理逻辑和 ORM 检查 HTTP 状态码、返回内容及实际持久化记录。另有并发预约、网页表单、备份损坏、限流、受控写入及创建中断重跑测试。
 
-本地验收运行了 23 个测试用例。另单独启动前端、后端和监控进程，通过网页表单新增、重复提交，分别观察到 HTTP 201 和 409；重启后端后读到相同的预约和 ID。
+最终本地验收通过 25 个测试用例，其中两项回归测试覆盖真实演练中观察到的空分页和直连端点选择。另单独启动前端、后端和监控进程，通过网页表单新增、重复提交，分别观察到 HTTP 201 和 409；重启后端后读到相同的预约和 ID。
 
 CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一套测试。故障演示在独立分支进行：把区间比较的第一个“小于”改成“小于等于”，先运行原有测试，观察相邻时段被误判，再恢复严格小于并运行同一测试。仅把 main 分支连接到云端。GitHub 上已验证 [故障提交的失败运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828734759)、[修复提交的成功运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828952332) 和 [正式版的成功运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828734911)。
 
@@ -62,7 +62,7 @@ CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一
 1. 将仓库推送到 GitHub，保持文件布局和隐藏目录。创建专用 Neon 免费组织或使用已有的专用免费组织，在与目标相同的区域创建 PostgreSQL 17 项目，保留默认数据库 `neondb` 和角色 `neondb_owner`。复制默认读写端点的直连 URI，保留 TLS 参数。
 2. 在 Render 将本仓库的 main 分支作为 Blueprint 导入，配置 `DATABASE_URL` 为该 URI。仓库的 `render.yaml` 已写好免费 Web 服务、构建和启动命令。确认 URL 上的 `/bookings` 返回 JSON 列表。Render 重启时从云数据库读取原有数据。
 3. 在 Streamlit Community Cloud 选择同一仓库、main 分支、Python 3.12 和入口 `frontend/app.py`。在应用 Secrets 添加顶层设置 `API_BASE_URL = "https://实际服务名.onrender.com"`。部署后从页面新增一条虚构预约并验证。首次唤醒可能需要等待。
-4. 将 GitHub、Streamlit、Render 的真实链接记入本节。[GitHub 项目仓库](https://github.com/zhouxuanhong123-lab/roombook)已公开；前后端地址等待部署验证。
+4. 公开演示使用以下入口。[GitHub 项目仓库](https://github.com/zhouxuanhong123-lab/roombook) · [Streamlit 预约页面](https://roombook-course-zhx.streamlit.app) · [Render API 文档](https://roombook-course-api.onrender.com/docs)。在网页选择 2026-12-07 可看到验收当天的合成预约。
 
 ## 维护与恢复
 
@@ -74,7 +74,7 @@ CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一
 2. 在维护时间运行 `python -m maintenance.controller replace --source 源项目ID --service Render服务ID --run 运行号`。命令的资源参数代表本次授权。控制器核对组织、免费套餐、配额、区域、数据库版本及现有连接。它暂停写入、在锁内导出最终记录，然后向 Neon 申请新项目。
 3. JSON 备份记录 UTC 时间、源标识、运行号、版本、完整预约和固定查询的冲突判断，使用 SHA-256 检查意外损坏。目标在空业务表中按有类型的字段重建记录，复核内容和规则。UUID 由应用生成，所以恢复后仍可继续写入。本模型只有一张业务表，没有跨表业务关系。
 4. 控制器单独更新 Render 的 `DATABASE_URL`，等待部署完成。它比较 API 返回的全部预约，再向目标库提交一条带唯一 ID 的探针预约，通过部署中的 API 读回它，随后移除探针。正常写入在此期间保持阻塞。成功状态与新实例 ID 落盘后才解锁；监控随之改查新项目。
-5. 证据在 `state/maintenance.log`、`state/<运行号>.json`、`state/<运行号>.backup.json` 和 `state/active.json`。提交时摘录同一次运行的状态查询、备份摘要、源和目标 ID、部署 ID、恢复记录数、探针验证和完成状态，先检查脱敏。这里尚未附真实云端演练日志。
+5. 证据在 `state/maintenance.log`、`state/<运行号>.json`、`state/<运行号>.backup.json` 和 `state/active.json`。提交时摘录同一次运行的状态查询、备份摘要、源和目标 ID、部署 ID、恢复记录数、探针验证和完成状态，先检查脱敏。本次真实演练于 2026-12-07 完成，详见[云端验收记录](evidence/cloud-trial.md)。
 
 **中断后**：保留整个状态目录，用原命令和原运行号重试。读取请求有限次重试；创建结果不确定时按运行号查询对应项目，找不到或有多个匹配会安全停止。部署触发后的响应丢失时，在 Render 核对本次部署 ID，追加 `--deploy-id 部署ID`；如果确认当时没有发起部署，先在该服务手动发起部署，再提供 ID。发生恢复或验证错误时先检查备份、运行记录及供应商状态，修复问题后沿同一运行号继续。已完成的运行号再次执行会直接结束。旧库保留维护锁；对旧库或其他项目的清理需要另行授权。源库已不可用时停止正常替换，另行核准恢复方案，明确已验证备份的 UTC 时间及此后可能缺失的写入。
 
@@ -89,5 +89,5 @@ CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一
 
 ## 来源、AI 和范围
 
-代码及合成数据为本项目编写。使用 OpenAI Codex 协助设计、编写、测试和调试，通过自动化测试、网页交互和实际进程重启检查本地行为。外部服务接口参考 [Neon 创建项目](https://neon.com/docs/reference/api/projects/create-project)、[Neon 连接 URI](https://neon.com/docs/reference/api/projects/get-connection-uri)、[Render 单项环境变量更新](https://api-docs.render.com/reference/update-env-var)。选做扩展未申报。提交前仍需要真实的前后端地址及替换演练记录；答辩需由学生本人讲解代码并验证现场改动。
+代码及合成数据为本项目编写。使用 OpenAI Codex 协助设计、编写、测试和调试，通过自动化测试、网页交互和实际进程重启检查本地行为。外部服务接口参考 [Neon 创建项目](https://neon.com/docs/reference/api/projects/create-project)、[Neon 连接 URI](https://neon.com/docs/reference/api/projects/get-connection-uri)、[Render 单项环境变量更新](https://api-docs.render.com/reference/update-env-var)。选做扩展未申报。三个提交入口和替换记录已列在上文。答辩时由学生本人讲解代码并验证现场改动。
 

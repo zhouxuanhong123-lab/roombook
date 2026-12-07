@@ -70,7 +70,9 @@ async def live(cloud, service, deploy):
     raise Stop("Render 部署就绪超时")
 
 
-async def replace(cloud, folder, args):
+async def replace(cloud, folder, args, engine_factory=None):
+    if engine_factory is None:
+        engine_factory = connect
     path = folder / f"{args.run}.json"
     active_file = folder / "active.json"
     cfg = dict(source=args.source, service=args.service, org=os.environ["NEON_ORG_ID"],
@@ -112,7 +114,7 @@ async def replace(cloud, folder, args):
         if (database_identity(await configured_url(cloud, service)) != database_identity(uri)
                 or source_info["pg_version"] != cfg["version"]):
             raise Stop("源库连接或 PostgreSQL 版本与配置不符")
-        engine = connect(uri)
+        engine = engine_factory(uri)
         try:
             freeze(engine, args.run)
             backup(engine, archive, source, args.run)
@@ -136,7 +138,7 @@ async def replace(cloud, folder, args):
             or target_info["pg_version"] != cfg["version"] or target_info["region_id"] != cfg["region"]):
         raise Stop("目标实例与本次请求不符")
     uri = await ready_uri(cloud, target)
-    engine = connect(uri)
+    engine = engine_factory(uri)
     try:
         if state["phase"] == "created":
             restore(engine, body)
@@ -173,11 +175,11 @@ async def replace(cloud, folder, args):
         engine.dispose()
 
 
-async def run(args):
+async def run(args, cloud_factory=Cloud):
     folder = Path(os.getenv("STATE_DIR", "state"))
     folder.mkdir(parents=True, exist_ok=True)
     async with httpx.AsyncClient(timeout=20) as client:
-        cloud = Cloud(client)
+        cloud = cloud_factory(client)
         if args.command == "replace":
             with FileLock(str(folder / "replace.lock"), timeout=0):
                 await replace(cloud, folder, args)
@@ -186,7 +188,7 @@ async def run(args):
             while True:
                 active = folder / "active.json"
                 project = load(active)["project"] if active.exists() else os.getenv("NEON_PROJECT_ID")
-                if project and os.getenv("NEON_API_KEY"):
+                if project and cloud.can_monitor():
                     try:
                         await cloud.inspect(project)
                     except Stop as exc:

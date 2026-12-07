@@ -15,6 +15,9 @@ class Stop(RuntimeError):
 
 
 class Cloud:
+    def can_monitor(self):
+        return bool(os.getenv("NEON_API_KEY"))
+
     def __init__(self, client):
         self.client = client
 
@@ -42,7 +45,8 @@ class Cloud:
 
     async def uri(self, project):
         data = await self.neon("GET", f"/projects/{project}/connection_uri",
-                               params={"database_name": "neondb", "role_name": "neondb_owner"})
+                               params={"database_name": "neondb", "role_name": "neondb_owner",
+                                       "pooled": "false"})
         return data["uri"]
 
     async def inspect(self, source):
@@ -60,7 +64,7 @@ class Cloud:
             page = await self.neon("GET", "/projects", params=params)
             found.extend(page["projects"])
             cursor = page.get("pagination", {}).get("cursor")
-            if not cursor:
+            if not page["projects"] or not cursor:
                 return found
             if cursor == params.get("cursor"):
                 raise Stop("项目列表分页未前进")
