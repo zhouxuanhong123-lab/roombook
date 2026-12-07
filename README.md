@@ -53,16 +53,16 @@ python start.py --open
 
 本地验收运行了 23 个测试用例。另单独启动前端、后端和监控进程，通过网页表单新增、重复提交，分别观察到 HTTP 201 和 409；重启后端后读到相同的预约和 ID。
 
-CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一套测试。故障演示在独立分支进行：把区间比较的第一个“小于”改成“小于等于”，先运行原有测试，观察相邻时段被误判，再恢复严格小于并运行同一测试。仅把 main 分支连接到云端。实际 GitHub 失败、修复后成功的运行链接需在有账号访问后加入此处。
+CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一套测试。故障演示在独立分支进行：把区间比较的第一个“小于”改成“小于等于”，先运行原有测试，观察相邻时段被误判，再恢复严格小于并运行同一测试。仅把 main 分支连接到云端。GitHub 上已验证 [故障提交的失败运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828734759)、[修复提交的成功运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828952332) 和 [正式版的成功运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828734911)。
 
 ## 云端部署
 
-本地仓库保留了演示分支 `ci-demo` 和故障提交标签 `demo-red`。故障提交实际运行结果为 2 项失败、21 项通过，失败项为相邻时段单元测试和 API 集成测试（预期 201，实际 409）。修复提交同一套测试 23 项通过。绑定 GitHub 空仓库后，先推送 main，再执行 `git push origin demo-red:refs/heads/ci-demo`。等待该次 CI 失败后执行 `git push origin ci-demo:ci-demo`，保存两次 Actions 运行链接。演示分支位于本机 Git 仓库中；源码压缩包仅含 main 的项目文件。
+本地仓库保留了演示分支 `ci-demo` 和故障提交标签 `demo-red`。故障提交实际运行结果为 2 项失败、21 项通过，失败项为相邻时段单元测试和 API 集成测试（预期 201，实际 409）。修复提交同一套测试 23 项通过。本次演练先推送 main，再执行 `git push origin demo-red:refs/heads/ci-demo`。该次 CI 在 pytest 步骤失败后执行 `git push origin ci-demo:ci-demo`，修复运行通过。演示分支已推送到 GitHub；源码压缩包仅含 main 的项目文件。
 
 1. 将仓库推送到 GitHub，保持文件布局和隐藏目录。创建专用 Neon 免费组织或使用已有的专用免费组织，在与目标相同的区域创建 PostgreSQL 17 项目，保留默认数据库 `neondb` 和角色 `neondb_owner`。复制默认读写端点的直连 URI，保留 TLS 参数。
 2. 在 Render 将本仓库的 main 分支作为 Blueprint 导入，配置 `DATABASE_URL` 为该 URI。仓库的 `render.yaml` 已写好免费 Web 服务、构建和启动命令。确认 URL 上的 `/bookings` 返回 JSON 列表。Render 重启时从云数据库读取原有数据。
 3. 在 Streamlit Community Cloud 选择同一仓库、main 分支、Python 3.12 和入口 `frontend/app.py`。在应用 Secrets 添加顶层设置 `API_BASE_URL = "https://实际服务名.onrender.com"`。部署后从页面新增一条虚构预约并验证。首次唤醒可能需要等待。
-4. 将 GitHub、Streamlit、Render 的真实链接记入本节。当前交付尚无公开部署链接。
+4. 将 GitHub、Streamlit、Render 的真实链接记入本节。[GitHub 项目仓库](https://github.com/zhouxuanhong123-lab/roombook)已公开；前后端地址等待部署验证。
 
 ## 维护与恢复
 
@@ -89,5 +89,5 @@ CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一
 
 ## 来源、AI 和范围
 
-代码及合成数据为本项目编写。使用 OpenAI Codex 协助设计、编写、测试和调试，通过自动化测试、网页交互和实际进程重启检查本地行为。外部服务接口参考 [Neon 创建项目](https://neon.com/docs/reference/api/projects/create-project)、[Neon 连接 URI](https://neon.com/docs/reference/api/projects/get-connection-uri)、[Render 单项环境变量更新](https://api-docs.render.com/reference/update-env-var)。选做扩展未申报。提交前仍需要真实的云端地址、CI 链接及替换演练记录；答辩需由学生本人讲解代码并验证现场改动。
+代码及合成数据为本项目编写。使用 OpenAI Codex 协助设计、编写、测试和调试，通过自动化测试、网页交互和实际进程重启检查本地行为。外部服务接口参考 [Neon 创建项目](https://neon.com/docs/reference/api/projects/create-project)、[Neon 连接 URI](https://neon.com/docs/reference/api/projects/get-connection-uri)、[Render 单项环境变量更新](https://api-docs.render.com/reference/update-env-var)。选做扩展未申报。提交前仍需要真实的前后端地址及替换演练记录；答辩需由学生本人讲解代码并验证现场改动。
 
