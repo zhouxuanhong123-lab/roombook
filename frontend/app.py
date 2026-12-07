@@ -6,7 +6,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 load_dotenv()
-st.set_page_config(page_title="RoomBook · 教室预约", layout="centered")
+st.set_page_config(page_title="RoomBook · Classroom Booking", layout="centered")
 base = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 rooms = ["A101", "A102", "B201"]
 
@@ -21,9 +21,9 @@ def request(method, path, **kwargs):
             detail = exc.response.json().get("detail")
         except ValueError:
             detail = None
-        st.error(detail if isinstance(detail, str) else f"请求失败（{exc.response.status_code}），请检查输入。")
+        st.error(detail if isinstance(detail, str) else f"Request failed (HTTP {exc.response.status_code}). Check your input.")
     except httpx.RequestError:
-        st.error("暂时连不上预约服务，请稍后刷新。")
+        st.error("The booking service is unavailable. Please refresh the page shortly.")
     return None
 
 
@@ -35,29 +35,29 @@ def clock(value):
     return f"{value // 60:02}:{value % 60:02}"
 
 
-st.title("教室预约")
-selected = st.date_input("查看日期", date.today())
+st.title("Classroom Booking")
+selected = st.date_input("Schedule date", date.today())
 with st.form("reserve"):
-    st.subheader("新增预约")
-    title = st.text_input("活动名称", max_chars=80)
-    room = st.selectbox("教室", rooms)
+    st.subheader("New booking")
+    title = st.text_input("Activity name", max_chars=80)
+    room = st.selectbox("Room", rooms)
     left, right = st.columns(2)
-    start = left.time_input("开始", time(9))
-    end = right.time_input("结束", time(10))
-    if st.form_submit_button("预约所选日期", type="primary"):
+    start = left.time_input("Start time", time(9))
+    end = right.time_input("End time", time(10))
+    if st.form_submit_button("Book for selected date", type="primary"):
         payload = dict(day=str(selected), title=title, room=room, start=minutes(start), end=minutes(end))
         if request("POST", "/bookings", json=payload):
-            st.success("预约成功。")
+            st.success("Booking confirmed.")
 
-st.subheader("当日安排")
+st.subheader("Daily schedule")
 rows = request("GET", "/bookings", params={"day": str(selected)})
 if rows:
-    st.table([{"教室": r["room"], "活动": r["title"], "时段": clock(r["start"]) + "–" + clock(r["end"])} for r in rows])
-    st.subheader("各教室已预约分钟数")
+    st.table([{"Room": r["room"], "Activity": r["title"], "Time slot": clock(r["start"]) + "–" + clock(r["end"])} for r in rows])
+    st.subheader("Booked minutes by room")
     totals = {room: 0 for room in rooms}
     for r in rows:
         totals[r["room"]] += r["end"] - r["start"]
-    st.bar_chart([{"教室": k, "分钟": v} for k, v in totals.items()], x="教室", y="分钟")
+    st.bar_chart([{"Room": k, "Minutes": v} for k, v in totals.items()], x="Room", y="Minutes")
 elif rows == []:
-    st.info("所选日期暂无预约。")
+    st.info("No bookings for the selected date.")
 

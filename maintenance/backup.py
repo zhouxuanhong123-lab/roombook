@@ -42,14 +42,14 @@ def freeze(engine, run):
     with Session(engine) as db, db.begin():
         gate = lock_writes(db)
         if gate.owner not in ("", run):
-            raise ValueError("另一项维护已锁定数据库")
+            raise ValueError("Another maintenance run holds the database lock.")
         gate.owner = run
 
 
 def backup(engine, path, source, run):
     with Session(engine) as db, db.begin():
         if lock_writes(db).owner != run:
-            raise ValueError("源库未进入本次维护")
+            raise ValueError("The source database is not locked for this run.")
         data = rows(db)
     body = dict(version=1, source=source, run=run, created=datetime.now(timezone.utc).isoformat(),
                 rows=data, rule=rule_result(data))
@@ -61,10 +61,10 @@ def read_backup(path, source, run):
     body = envelope["body"]
     if (checksum(body) != envelope["sha256"] or body["version"] != 1
             or body["source"] != source or body["run"] != run):
-        raise ValueError("备份校验失败")
+        raise ValueError("Backup integrity check failed.")
     TypeAdapter(list[BookingView]).validate_python(body["rows"])
     if body["rule"] != rule_result(body["rows"]):
-        raise ValueError("备份中的规则结果无效")
+        raise ValueError("The conflict checks in the backup are invalid.")
     return body
 
 
@@ -77,7 +77,7 @@ def restore(engine, body):
             db.add(gate)
             db.flush()
         if lock_writes(db).owner != body["run"]:
-            raise ValueError("目标数据库已被其他应用使用")
+            raise ValueError("The target database is already in use.")
         current = rows(db)
         if not current:
             for item in body["rows"]:
@@ -85,31 +85,31 @@ def restore(engine, body):
             db.flush()
         restored = rows(db)
         if restored != body["rows"] or rule_result(restored) != body["rule"]:
-            raise ValueError("恢复后的记录或冲突检测结果不符")
+            raise ValueError("The restored records or conflict checks differ from the backup.")
 
 
 def probe(engine, run, marker):
     """Commit a temporary record; the controller reads it back through Render."""
     with Session(engine) as db, db.begin():
         if lock_writes(db).owner != run:
-            raise ValueError("目标库维护锁不符")
+            raise ValueError("The target database lock belongs to a different run.")
         row = db.get(Booking, marker)
         if row is None:
             row = Booking(id=marker, room="A101", day=date(2000, 1, 1), start=0, end=1,
                           title=f"maintenance-{run}")
             db.add(row)
         elif row.title != f"maintenance-{run}":
-            raise ValueError("测试写入标识冲突")
+            raise ValueError("The probe ID is already in use.")
 
 
 def remove_probe(engine, run, marker):
     with Session(engine) as db, db.begin():
         if lock_writes(db).owner != run:
-            raise ValueError("目标库维护锁不符")
+            raise ValueError("The target database lock belongs to a different run.")
         row = db.get(Booking, marker)
         if row is not None:
             if row.title != f"maintenance-{run}":
-                raise ValueError("测试记录归属不符")
+                raise ValueError("The probe record belongs to a different run.")
             db.delete(row)
 
 
@@ -117,6 +117,6 @@ def release(engine, run):
     with Session(engine) as db, db.begin():
         gate = lock_writes(db)
         if gate.owner not in (run, ""):
-            raise ValueError("维护锁归属不符")
+            raise ValueError("The maintenance lock belongs to a different run.")
         gate.owner = ""
 

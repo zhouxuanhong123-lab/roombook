@@ -1,16 +1,14 @@
-# RoomBook · 教室预约
+# RoomBook: Classroom Booking
 
-学生社团在同一天可能同时借用一间教室。RoomBook 让使用者选教室、填活动名称和起止时间，立即知道预约能否成立。首页会列出当天的安排，并按教室汇总已预约分钟数。界面和答辩示例使用中文。
+RoomBook helps student groups find a free classroom. Choose a date, room and time, then enter an activity name. The app checks for conflicts before saving the booking. The daily schedule lists each activity, and a chart shows the total minutes booked per room.
 
-## 第一次运行
+[Open the booking app](https://roombook-course-zhx.streamlit.app) · [Browse the API](https://roombook-course-api.onrender.com/docs) · [View the repository](https://github.com/zhouxuanhong123-lab/roombook)
 
-Windows 上安装带 Python Launcher 的 Python 3.12，解压整个项目，双击 `Launch.cmd`。首次启动会下载依赖并打开浏览器。窗口保持打开，按 Ctrl+C 一起关闭三个进程。使用当前交付电脑时，也可以直接使用项目文件夹旁的“启动教室预约.cmd”，它会使用已准备好的运行环境。
+## Run locally
 
-1. 选择今天，在 A101 填写“Python 学习小组”，预约 09:00–10:00。
-2. 保持同一天、同一教室，尝试 09:30–10:30。界面会提示时段冲突，原记录仍在。
-3. 改为 10:00–11:00 再提交。两场活动可以首尾相接，图中的 A101 总时长应为 120 分钟。
+On Windows, install Python 3.12 with the Python Launcher, extract the project and double-click `Launch.cmd`. The first run installs the pinned dependencies. On the delivery computer, `Start RoomBook.cmd` next to the project folder uses the prepared environment. Keep the terminal open and press Ctrl+C to stop the frontend, backend and maintenance monitor together.
 
-手动启动时，在项目根目录执行以下命令。Windows 的虚拟环境激活命令适用于 cmd。
+For manual setup, run the following in Windows Command Prompt from the project root:
 
 ```bat
 py -3.12 -m venv venv
@@ -19,75 +17,75 @@ python -m pip install -r requirements.txt
 python start.py --open
 ```
 
-本地前端默认在 http://127.0.0.1:8501 ，接口文档在 http://127.0.0.1:8000/docs 。也可在三个已激活虚拟环境的终端分别运行 `python -m uvicorn backend.main:app --reload`、`python -m streamlit run frontend/app.py` 和 `python -m maintenance.controller monitor`。所有端口可在配置中调整。
+The frontend uses port 8501 and the API uses port 8000 by default. To run them independently, activate the environment in separate terminals and run `python -m streamlit run frontend/app.py`, `python -m uvicorn backend.main:app --reload` and `python -m maintenance.controller monitor`. Copy `.env.example` to `.env` for local settings. If you change the API port, update `API_BASE_URL` as well. [Local frontend](http://127.0.0.1:8501) · [Local API documentation](http://127.0.0.1:8000/docs)
 
-首次启动会在当前目录建立 SQLite 数据库。安装 Python 即有 SQLite，依赖清单包含 PostgreSQL 的 psycopg 二进制驱动。云端数据库由 Neon 提供。本项目使用 Python 导出和恢复数据，无需安装额外的备份命令。可复制 `.env.example` 为 `.env` 调整配置。API 地址必须与实际启动端口一致。
+SQLite comes with Python. RoomBook creates the local database and tables on first startup. The dependency list includes the psycopg driver for hosted PostgreSQL. Backup and restore use Python and require no separate database utilities. For a local demonstration, run `python demo.py` against the running backend to add three fictional bookings for today. The public demo also contains bookings for December 7, 2026.
 
-## 数据流和规则
+## Try the booking rule
 
-`frontend/app.py → POST /bookings → BookingService.reserve → overlaps → SQLAlchemy → 数据库 → JSON 响应 → 网页`。前端另外发起查询，刷新表格和图表。初始库为空，正式数据来自使用者填写的预约。运行中的应用可通过 `python demo.py` 加入三条当天的合成演示记录。示例均为虚构活动，测试使用固定日期。演示环境只录入虚构数据。
+1. On a day when A101 is free, book **Python Study Group** from 09:00 to 10:00.
+2. Try booking A101 from 09:30 to 10:30 that day. The form reports a conflict.
+3. Book A101 from 10:00 to 11:00. Both bookings appear in the schedule, and the chart shows 120 minutes for A101.
 
-三间教室为 A101、A102、B201。每条预约包含 UUID、日期、教室、活动和两个整数分钟值，例如 09:00 对应 540。只在同一天、同一教室比较两个时段。新预约开始早于旧预约结束，且旧预约开始早于新预约结束，即为冲突。结束时刻可以等于下一场的开始时刻。支持同一天内的预约，最晚结束值为 1440，即次日零点；表单可按分钟选择当天的钟点。未实现跨日预约、周期预约或用户身份管理。
+Each booking stores a UUID, classroom, date, activity title and two integer minute values. For example, 09:00 is minute 540. The API accepts three rooms: A101, A102 and B201. Within the same room and day, two intervals overlap when `start < other_end and other_start < end`. The end is exclusive, so adjacent classes can use the same room. The rule covers single-day bookings in campus local time. The API accepts 1440 as the end of the day. Recurring bookings, overnight bookings and individual user accounts are outside the project scope.
 
-| 方法及路径 | 操作 | 主要结果 |
+## Components and API
+
+A form submission calls `POST /bookings`. FastAPI validates the body, then `BookingService.reserve` locks writes, checks intervals and saves the booking through SQLAlchemy. The API returns JSON. Streamlit queries the API again to refresh the schedule and chart. Application data comes from form submissions or the synthetic demo script. Tests use fictional activities and fixed dates.
+
+| Endpoint | Operation | Responses |
 | --- | --- | --- |
-| GET /bookings | 列出预约，支持 day 和 room 两个筛选参数 | 200，空结果为 [] |
-| POST /bookings | 新增预约 | 201；冲突 409；格式错误 422；维护中 503 |
-| GET /bookings/{id} | 按 UUID 查询预约 | 200；不存在 404 |
+| GET /bookings | List bookings, optionally filtering by day and room | 200 with a list, including an empty list |
+| POST /bookings | Create a booking | 201 on success, 409 for a conflict, 422 for invalid input, 503 during maintenance |
+| GET /bookings/{id} | Retrieve a booking by UUID | 200 if found, 404 if missing |
 
-## 代码和设计取舍
+## Programming paradigms and design decisions
 
-- **过程式**。维护控制器中的 `replace` 把预检、备份、创建、恢复、切换、验证串为一个流程。磁盘状态记录上一个已确认步骤，便于中断后继续。
-- **函数式**。`backend/domain.py` 的 `overlaps` 仅依赖四个时间值，同样输入给出同样结果。它不读取数据库，也不改动传入值。
-- **面向对象**。`BookingService` 持有一次请求的数据库会话，在同一事务内完成加锁、查询冲突和保存预约。API 层将领域异常转换为适当的 HTTP 响应。
+- **Procedural.** The maintenance controller's `replace` function coordinates preflight checks, backup, provisioning, restoration, switching and verification. It saves the last confirmed step to disk so a run can resume.
+- **Functional.** The pure function `overlaps` in `backend/domain.py` compares four minute values. It produces the same result for the same inputs and performs no I/O.
+- **Object-oriented.** A `BookingService` instance owns the session for one request. It checks the maintenance gate and existing bookings within a transaction. The API converts domain exceptions into HTTP responses.
 
-**决策一：时段表示。** 固定小时格会拒绝 09:15 开始的活动。使用分钟整数和左闭右开区间，可以处理任意整分钟，并避免相邻课程冲突。这里把时间解释为校园当天的课表时间，未处理跨时区与夏令时重复时刻。
+**Time representation.** Fixed hourly slots would exclude bookings that start at 09:15. Integer minutes support whole-minute input and make boundary cases easy to test. The timetable uses local wall-clock time, with no special handling for repeated hours at daylight-saving transitions.
 
-**决策二：防止并发冲突。** 若两名用户先后查到“空闲”再同时插入，两条冲突预约都可能成功。当前设计在检查之前更新单行写锁，数据库把写入串行化，维护时也用同一把锁等待在途写入结束。这个方案适合三间教室，预约量变大后，单行锁会成为瓶颈。
+**Concurrent writes.** Two simultaneous submissions could both see a room as free. A shared database row serializes the availability check and insert. Maintenance uses the same lock to wait for active writes. This is simple enough for three rooms, although a single lock limits write throughput.
 
-**决策三：保留旧实例。** 云端演练使用支持同时容纳源项目和目标项目的 Neon 免费组织。新项目有独立的供应商 ID。这样能在切换完成前保留源库，但需要一个空余项目名额。旧库会保持停写，控制器不会删除它。
+**Instance replacement.** The controller retains the original instance while it restores and verifies the target. This requires an available second project slot in the free Neon organization. The old instance stays write-locked after the switch.
 
-## 测试及调试证据
+## Tests and CI
 
-运行 `python -m pytest -q`。测试在临时目录创建 SQLite 文件，自动准备表结构。提供商请求由模拟响应替代。集成测试通过 FastAPI、真实处理逻辑和 ORM 检查 HTTP 状态码、返回内容及实际持久化记录。另有并发预约、网页表单、备份损坏、限流、受控写入及创建中断重跑测试。
+Run `python -m pytest -q`. Tests create isolated SQLite databases in temporary directories. The API integration test checks the HTTP response and the persisted row through the real ORM. The suite also covers boundary values, simultaneous submissions, the web form, damaged backups, provider rate limits, interrupted creation, repeated pagination cursors and explicit selection of a direct database endpoint. Cloud requests are simulated in the test suite. A separate live trial exercised the real services.
 
-最终本地验收通过 25 个测试用例，其中两项回归测试覆盖真实演练中观察到的空分页和直连端点选择。另单独启动前端、后端和监控进程，通过网页表单新增、重复提交，分别观察到 HTTP 201 和 409；重启后端后读到相同的预约和 ID。
+GitHub Actions runs the same suite on pushes and pull requests. In the debugging exercise, changing the first strict comparison to `<=` caused adjacent bookings to conflict. The unit test and the API integration test failed: the API returned 409 where the test expected 201. Restoring `<` made all 23 cases in that version pass. The final suite includes two additional provider regression cases, for 25 cases in total. The failing revision was tested on the separate `ci-demo` branch. Only `main` is deployed. [Failed CI run](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828734759) · [Fixed CI run](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828952332) · [Latest CI runs](https://github.com/zhouxuanhong123-lab/roombook/actions/workflows/tests.yml)
 
-CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一套测试。故障演示在独立分支进行：把区间比较的第一个“小于”改成“小于等于”，先运行原有测试，观察相邻时段被误判，再恢复严格小于并运行同一测试。仅把 main 分支连接到云端。GitHub 上已验证 [故障提交的失败运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828734759)、[修复提交的成功运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828952332) 和 [正式版的成功运行](https://github.com/zhouxuanhong123-lab/roombook/actions/runs/47828734911)。
+## Cloud deployment
 
-## 云端部署
+1. Push the repository to GitHub with its directory structure and hidden configuration files. Create a PostgreSQL 17 project in a dedicated free Neon organization. Keep the default database `neondb` and role `neondb_owner`. Obtain the direct read-write URI with its TLS options.
+2. Import `main` into Render using the supplied `render.yaml` Blueprint. Set `DATABASE_URL` in the service environment. Once deployed, check that `/bookings` returns JSON. Records are stored in Neon across backend restarts and deployments.
+3. On Streamlit Community Cloud select the same repository, branch `main`, Python 3.12 and entry point `frontend/app.py`. Set the top-level app secret `API_BASE_URL = "https://your-service.onrender.com"`. Open the form, submit a fictional booking and verify it through the API. A sleeping free service may take time to start.
 
-本地仓库保留了演示分支 `ci-demo` 和故障提交标签 `demo-red`。故障提交实际运行结果为 2 项失败、21 项通过，失败项为相邻时段单元测试和 API 集成测试（预期 201，实际 409）。修复提交同一套测试 23 项通过。本次演练先推送 main，再执行 `git push origin demo-red:refs/heads/ci-demo`。该次 CI 在 pytest 步骤失败后执行 `git push origin ci-demo:ci-demo`，修复运行通过。演示分支已推送到 GitHub；源码压缩包仅含 main 的项目文件。
+## Maintenance and recovery
 
-1. 将仓库推送到 GitHub，保持文件布局和隐藏目录。创建专用 Neon 免费组织或使用已有的专用免费组织，在与目标相同的区域创建 PostgreSQL 17 项目，保留默认数据库 `neondb` 和角色 `neondb_owner`。复制默认读写端点的直连 URI，保留 TLS 参数。
-2. 在 Render 将本仓库的 main 分支作为 Blueprint 导入，配置 `DATABASE_URL` 为该 URI。仓库的 `render.yaml` 已写好免费 Web 服务、构建和启动命令。确认 URL 上的 `/bookings` 返回 JSON 列表。Render 重启时从云数据库读取原有数据。
-3. 在 Streamlit Community Cloud 选择同一仓库、main 分支、Python 3.12 和入口 `frontend/app.py`。在应用 Secrets 添加顶层设置 `API_BASE_URL = "https://实际服务名.onrender.com"`。部署后从页面新增一条虚构预约并验证。首次唤醒可能需要等待。
-4. 公开演示使用以下入口。[GitHub 项目仓库](https://github.com/zhouxuanhong123-lab/roombook) · [Streamlit 预约页面](https://roombook-course-zhx.streamlit.app) · [Render API 文档](https://roombook-course-api.onrender.com/docs)。在网页选择 2026-12-07 可看到验收当天的合成预约。
+Run the controller on a trusted computer with a durable `STATE_DIR` independent of the database and backend. Keep the state directory private. Store credentials in local environment variables or the provider's secret settings. The controller exposes no public maintenance endpoint. The backend has no background writers. Scheduled checks only inspect status.
 
-## 维护与恢复
+Configure `NEON_API_KEY`, `NEON_ORG_ID`, `NEON_PROJECT_ID`, `NEON_REGION`, `PG_VERSION`, `RENDER_API_KEY`, `RENDER_OWNER_ID` and `RENDER_SERVICE_ID`. Verify the free organization's project quota and set `NEON_PROJECT_LIMIT`. The Neon credential needs permission to create a project. The Render credential needs permission to inspect the service, update its database connection and trigger a deployment.
 
-维护运行在本机，使用独立且可持久保存的 `STATE_DIR`。限制该目录仅维护人员可读写。真实密钥只放在本地环境或云端 Secrets。控制器没有公开的维护接口。后端没有后台写任务，写入只经过事务锁。定时检查只读；启动应用本身不会授权替换。
+1. Run `python -m maintenance.controller monitor` for asynchronous provider checks every `CHECK_SECONDS`, or use `python -m maintenance.controller check` once. The monitor records status and expiry when supplied.
+2. At the authorized maintenance time, generate a unique run ID with `python -c "import uuid; print(uuid.uuid4())"`. Run `python -m maintenance.controller replace --source SOURCE_ID --service SERVICE_ID --run RUN_UUID`. The named resources identify the scope of authorization. The controller checks identities, plan, capacity, region and database version. It locks writes, takes a final backup, then creates the target.
+3. The JSON backup includes a UTC timestamp, source and run IDs, format version, complete bookings, conflict-check results and a SHA-256 digest. The controller recreates the schema, restores typed data, compares the full records and verifies the rule. Application-generated UUIDs allow further inserts. The business data occupies one table.
+4. The controller changes only Render's `DATABASE_URL` and waits for deployment. It compares all bookings returned by the API, writes a uniquely identified probe to the target, reads it back through Render and removes it. It records the active instance and successful verification before reopening normal writes. The monitor then checks the target.
+5. The local evidence comprises `maintenance.log`, `RUN_UUID.json`, `RUN_UUID.backup.json` and `active.json` under `STATE_DIR`. The published trial includes a log extract, final state and a link to the original backup. [Cloud replacement trial](evidence/cloud-trial.md)
 
-准备专用免费 Neon 组织、拥有创建项目权限的组织密钥，以及可读取服务、单独更新环境变量和触发部署的 Render 密钥。在本机 `.env` 设置组织、源项目、目标区域、PostgreSQL 版本、Render 工作区和服务 ID；在供应商控制台核实免费套餐实际项目上限，填入 `NEON_PROJECT_LIMIT`。授权对象是这一个源项目和后端。若配额只能容纳一个项目，这条保留旧实例的路径会停止。备份、清单、状态文件和日志不可放入临时目录、被替换的数据库或 Render 文件系统。
+**Interrupted runs.** Preserve the entire state directory and retry with the same arguments and run ID. Reads use bounded retries. If a create response was lost, the controller searches the provider inventory by run name and stops when the result is ambiguous. If the deployment response was lost, verify the deployment in Render and supply `--deploy-id DEPLOY_ID`. If no deployment started, trigger one for that service first. After a restore or verification failure, correct the cause before resuming. Repeating a completed run exits safely. Cleanup requires separate authorization. If the source is inaccessible, document the time of a verified backup and any potentially missing later changes before authorizing recovery.
 
-1. `python -m maintenance.controller monitor` 以 `CHECK_SECONDS` 为间隔异步查询供应商端点状态和可用的到期信息。也可运行 `python -m maintenance.controller check` 做一次检查。用 `python -c "import uuid; print(uuid.uuid4())"` 生成此次唯一的运行号。
-2. 在维护时间运行 `python -m maintenance.controller replace --source 源项目ID --service Render服务ID --run 运行号`。命令的资源参数代表本次授权。控制器核对组织、免费套餐、配额、区域、数据库版本及现有连接。它暂停写入、在锁内导出最终记录，然后向 Neon 申请新项目。
-3. JSON 备份记录 UTC 时间、源标识、运行号、版本、完整预约和固定查询的冲突判断，使用 SHA-256 检查意外损坏。目标在空业务表中按有类型的字段重建记录，复核内容和规则。UUID 由应用生成，所以恢复后仍可继续写入。本模型只有一张业务表，没有跨表业务关系。
-4. 控制器单独更新 Render 的 `DATABASE_URL`，等待部署完成。它比较 API 返回的全部预约，再向目标库提交一条带唯一 ID 的探针预约，通过部署中的 API 读回它，随后移除探针。正常写入在此期间保持阻塞。成功状态与新实例 ID 落盘后才解锁；监控随之改查新项目。
-5. 证据在 `state/maintenance.log`、`state/<运行号>.json`、`state/<运行号>.backup.json` 和 `state/active.json`。提交时摘录同一次运行的状态查询、备份摘要、源和目标 ID、部署 ID、恢复记录数、探针验证和完成状态，先检查脱敏。本次真实演练于 2026-12-07 完成，详见[云端验收记录](evidence/cloud-trial.md)。
+## Presentation outline (15 minutes)
 
-**中断后**：保留整个状态目录，用原命令和原运行号重试。读取请求有限次重试；创建结果不确定时按运行号查询对应项目，找不到或有多个匹配会安全停止。部署触发后的响应丢失时，在 Render 核对本次部署 ID，追加 `--deploy-id 部署ID`；如果确认当时没有发起部署，先在该服务手动发起部署，再提供 ID。发生恢复或验证错误时先检查备份、运行记录及供应商状态，修复问题后沿同一运行号继续。已完成的运行号再次执行会直接结束。旧库保留维护锁；对旧库或其他项目的清理需要另行授权。源库已不可用时停止正常替换，另行核准恢复方案，明确已验证备份的 UTC 时间及此后可能缺失的写入。
-
-## 答辩演示（15 分钟）
-
-| 时间 | 操作及讲解 |
+| Minutes | Demonstration |
 | --- | --- |
-| 0–4 分钟 | 从首页新增预约，重复提交冲突时段，再提交一个首尾相接的时段。解释图中的分钟数。 |
-| 4–7 分钟 | 打开 domain.py、service.py、main.py，以刚才的一次提交说明纯函数、服务对象、事务和 HTTP 409。 |
-| 7–11 分钟 | 说明测试如何从 API 验证到数据库。展示 CI 失败与修复记录，以及实际替换演练中的源和目标实例、恢复验证和受控写入。 |
-| 11–15 分钟 | 预测把 09:00–10:00 的下一场改为 09:59 开始会怎样，再实际提交检查结果；解释串行写锁的优缺点。 |
+| 0–4 | Create a booking, try an overlapping time, then try an adjacent slot. Explain the chart totals. |
+| 4–7 | Trace the form submission through `main.py`, `service.py` and `domain.py`. Explain the pure function, service object, transaction and HTTP 409. |
+| 7–11 | Show the integration test, the failed and fixed CI runs, the two real cloud instances, restored records and controlled write. |
+| 11–15 | Predict what happens if a booking following a 09:00–10:00 class starts at 09:59. Submit the change and explain the result and the locking trade-off. |
 
-## 来源、AI 和范围
+## Sources and AI use
 
-代码及合成数据为本项目编写。使用 OpenAI Codex 协助设计、编写、测试和调试，通过自动化测试、网页交互和实际进程重启检查本地行为。外部服务接口参考 [Neon 创建项目](https://neon.com/docs/reference/api/projects/create-project)、[Neon 连接 URI](https://neon.com/docs/reference/api/projects/get-connection-uri)、[Render 单项环境变量更新](https://api-docs.render.com/reference/update-env-var)。选做扩展未申报。三个提交入口和替换记录已列在上文。答辩时由学生本人讲解代码并验证现场改动。
-
+The project code and synthetic data were created for this assignment. OpenAI Codex assisted with design, implementation, testing, debugging and English translation. Automated tests, browser submissions, process restarts and a live database replacement were used to check the results. No optional extensions are claimed. [Neon project API](https://neon.com/docs/reference/api/projects/create-project) · [Neon connection URI](https://neon.com/docs/reference/api/projects/get-connection-uri) · [Render environment variable API](https://api-docs.render.com/reference/update-env-var)

@@ -30,7 +30,7 @@ def test_resume_after_provider_created_project(tmp_path, monkeypatch):
     monkeypatch.setattr(controller, "connect", lambda url: engines[controller.make_url(url).host])
     initialize(engines["source"])
     with Session(engines["source"]) as db:
-        BookingService(db).reserve(BookingInput(room="B201", day="2026-10-12", title="演练",
+        BookingService(db).reserve(BookingInput(room="B201", day="2026-10-12", title="Maintenance trial",
                                                 start=540, end=600))
 
     class Providers:
@@ -53,7 +53,7 @@ def test_resume_after_provider_created_project(tmp_path, monkeypatch):
                 return {"plan": "free"}
             if method == "POST":
                 self.calls += 1
-                raise Stop("模拟创建成功但响应丢失")
+                raise Stop("Simulated a successful creation with a lost response.")
             if path.endswith("/endpoints"):
                 return {"endpoints": [{"current_state": "active"}]}
             assert path == "/projects/target"

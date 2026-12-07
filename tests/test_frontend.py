@@ -17,10 +17,10 @@ def test_frontend_booking():
     with patch("httpx.request", side_effect=respond):
         ui = AppTest.from_file("frontend/app.py").run(timeout=25)
         assert ui.info and not ui.exception
-        ui.text_input[0].set_value("算法讨论")
+        ui.text_input[0].set_value("Algorithms Seminar")
         ui.button[0].click().run(timeout=25)
         assert not ui.exception
-        assert ui.success[0].value == "预约成功。"
+        assert ui.success[0].value == "Booking confirmed."
         assert stored[0]["room"] == "A101"
-        assert ui.table[0].value.iloc[0]["时段"] == "09:00–10:00"
+        assert ui.table[0].value.iloc[0]["Time slot"] == "09:00–10:00"
 

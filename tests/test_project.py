@@ -16,7 +16,7 @@ from backend.service import BookingService, Conflict
 from maintenance.backup import backup, freeze, probe, read_backup, release, remove_probe, restore, rows
 from maintenance.provider import Cloud, Stop, reconcile
 
-SAMPLE = dict(room="A101", day="2026-10-12", title="程序设计讨论", start=540, end=600)
+SAMPLE = dict(room="A101", day="2026-10-12", title="Programming Seminar", start=540, end=600)
 
 
 @pytest.mark.parametrize(("start", "end", "expected"), [

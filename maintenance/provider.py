@@ -29,11 +29,11 @@ class Cloud:
                 if reply.is_success:
                     return reply.json() if reply.content else None
                 if reply.status_code not in (408, 429, 500, 502, 503, 504):
-                    raise Stop(f"远端操作失败 HTTP {reply.status_code}")
+                    raise Stop(f"The provider returned HTTP {reply.status_code}.")
             except httpx.TransportError:
                 pass
             if method != "GET" or attempt == 2:
-                raise Stop("远端操作未确认，请核对运行状态后继续")
+                raise Stop("The provider did not confirm the operation. Check the run state before continuing.")
             await asyncio.sleep(2 ** attempt)
 
     async def neon(self, method, path, **kwargs):
@@ -67,13 +67,13 @@ class Cloud:
             if not page["projects"] or not cursor:
                 return found
             if cursor == params.get("cursor"):
-                raise Stop("项目列表分页未前进")
+                raise Stop("The project list returned a repeated cursor.")
             params["cursor"] = cursor
 
 
 def reconcile(projects, name):
     matches = [p["id"] for p in projects if p["name"] == name]
     if len(matches) != 1:
-        raise Stop("无法唯一确认上次创建的实例。核对供应商记录，勿重复创建。")
+        raise Stop("Could not identify a unique instance from the previous request. Check the provider records before creating another instance.")
     return matches[0]
 

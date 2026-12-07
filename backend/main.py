@@ -27,7 +27,7 @@ def create_app(url=None):
         finally:
             engine.dispose()
 
-    app = FastAPI(title="RoomBook · 教室预约", lifespan=lifespan)
+    app = FastAPI(title="RoomBook · Classroom Booking", lifespan=lifespan)
 
     def session(request: Request):
         with Session(request.app.state.engine, expire_on_commit=False) as db:
@@ -36,7 +36,7 @@ def create_app(url=None):
     @app.exception_handler(SQLAlchemyError)
     async def database_error(request, exc):
         log.error("database operation failed: %s", type(exc).__name__)
-        return JSONResponse({"detail": "数据库暂时不可用，请稍后重试"}, status_code=503)
+        return JSONResponse({"detail": "The database is temporarily unavailable. Please try again later."}, status_code=503)
 
     @app.get("/bookings", response_model=list[BookingView])
     def listings(day: date | None = None, room: Room | None = None, db=Depends(session)):
@@ -51,7 +51,7 @@ def create_app(url=None):
     def detail(booking_id: UUID, db=Depends(session)):
         row = db.get(Booking, booking_id)
         if row is None:
-            raise HTTPException(404, "找不到这条预约")
+            raise HTTPException(404, "Booking not found.")
         return row
 
     @app.post("/bookings", response_model=BookingView, status_code=201)
@@ -59,9 +59,9 @@ def create_app(url=None):
         try:
             row = BookingService(db).reserve(data)
         except Conflict:
-            raise HTTPException(409, "该教室在此时段已有预约")
+            raise HTTPException(409, "This room is already booked for that time.")
         except Paused:
-            raise HTTPException(503, "数据库维护中，暂停新增预约")
+            raise HTTPException(503, "Bookings are paused for database maintenance.")
         log.info("booking created: %s", row.id)
         return row
 
