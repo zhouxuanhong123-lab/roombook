@@ -12,7 +12,7 @@ def overlaps(start: int, end: int, other_start: int, other_end: int) -> bool:
     """Compare half-open minute intervals on the same day and in the same room."""
     if not (0 <= start < end <= 1440 and 0 <= other_start < other_end <= 1440):
         raise ValueError("开始和结束时间必须构成当天的有效时段")
-    return start < other_end and other_start < end
+    return start <= other_end and other_start < end
 
 
 class BookingInput(BaseModel):
