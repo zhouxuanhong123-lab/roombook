@@ -57,6 +57,8 @@ CI 使用 `.github/workflows/tests.yml`，对 push 和 pull request 运行同一
 
 ## 云端部署
 
+本地仓库保留了演示分支 `ci-demo` 和故障提交标签 `demo-red`。故障提交实际运行结果为 2 项失败、21 项通过，失败项为相邻时段单元测试和 API 集成测试（预期 201，实际 409）。修复提交同一套测试 23 项通过。绑定 GitHub 空仓库后，先推送 main，再执行 `git push origin demo-red:refs/heads/ci-demo`。等待该次 CI 失败后执行 `git push origin ci-demo:ci-demo`，保存两次 Actions 运行链接。演示分支位于本机 Git 仓库中；源码压缩包仅含 main 的项目文件。
+
 1. 将仓库推送到 GitHub，保持文件布局和隐藏目录。创建专用 Neon 免费组织或使用已有的专用免费组织，在与目标相同的区域创建 PostgreSQL 17 项目，保留默认数据库 `neondb` 和角色 `neondb_owner`。复制默认读写端点的直连 URI，保留 TLS 参数。
 2. 在 Render 将本仓库的 main 分支作为 Blueprint 导入，配置 `DATABASE_URL` 为该 URI。仓库的 `render.yaml` 已写好免费 Web 服务、构建和启动命令。确认 URL 上的 `/bookings` 返回 JSON 列表。Render 重启时从云数据库读取原有数据。
 3. 在 Streamlit Community Cloud 选择同一仓库、main 分支、Python 3.12 和入口 `frontend/app.py`。在应用 Secrets 添加顶层设置 `API_BASE_URL = "https://实际服务名.onrender.com"`。部署后从页面新增一条虚构预约并验证。首次唤醒可能需要等待。
